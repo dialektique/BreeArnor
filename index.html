@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Модель Шеллинга: Бри, где живут люди и хоббиты</title>
+<meta name="claude:search" content="Интерактивная симуляция модели сегрегации Шеллинга на примере городка Бри из «Властелина Колец», где живут люди и хоббиты. У каждой группы свой порог комфорта и своя доля населения, недовольные переезжают, на графике виден индекс сегрегации.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--fg:#17202b;--mut:#586373;--line:#d3dae2;--e:#dde3ea;--c1:#009e73;--c2:#d98e00;--c3:#009e73;--c4:#cc79a7;--acc:#17202b;--accfg:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171e;--card:#1b222c;--fg:#e8edf3;--mut:#9aa6b5;--line:#2c3643;--e:#252e3a;--c1:#2fc79a;--c2:#f0b429;--c3:#2fc79a;--c4:#e59bc4;--acc:#e8edf3;--accfg:#12171e}}
+:root[data-theme="dark"]{--bg:#12171e;--card:#1b222c;--fg:#e8edf3;--mut:#9aa6b5;--line:#2c3643;--e:#252e3a;--c1:#2fc79a;--c2:#f0b429;--c3:#2fc79a;--c4:#e59bc4;--acc:#e8edf3;--accfg:#12171e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+h1{font:600 clamp(1.6rem,4vw,2.3rem)/1.15 Georgia,"Times New Roman",serif;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 20px;max-width:64ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+canvas{display:block;width:100%;height:auto;border-radius:6px}
+#board{aspect-ratio:1;image-rendering:pixelated;cursor:pointer;background:var(--e)}
+.dot{width:14px;height:14px;border-radius:3px;display:inline-block;flex:none}
+.race{padding:10px 0;border-top:1px solid var(--line)}
+.race:first-of-type{border-top:0;padding-top:0}
+.rh{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.rh input{font:600 1rem inherit;font-family:inherit;color:var(--fg);background:transparent;border:0;border-bottom:1px solid var(--line);padding:2px 0;width:140px}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rs label{display:block;font-size:.85rem;color:var(--mut)}
+.rs output,.row output{font-variant-numeric:tabular-nums;color:var(--fg)}
+input[type=range]{width:100%;accent-color:var(--fg)}
+.row{margin:12px 0}
+.row label{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:4px}
+.btns{display:flex;gap:8px;margin:0 0 12px}
+button{flex:1;font:inherit;font-weight:600;padding:9px 6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.main{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;margin:10px 0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 10px;text-align:center}
+.stats b{display:block;font:600 1.5rem Georgia,serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:.8rem;color:var(--mut)}
+#status{min-height:1.4em;font-size:.9rem;color:var(--mut);margin:0 0 8px}
+.hint{font-size:.82rem;color:var(--mut);margin:8px 0 0}
+.note{margin-top:20px;color:var(--mut);font-size:.92rem;max-width:80ch}
+.note b{color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+<h1>Бри: люди и хоббиты</h1>
+<p class="lead">Бри — городок из «Властелина Колец», где бок о бок живут люди (Большой народ) и хоббиты (Малый народ). Каждый хочет, чтобы среди соседей была хотя бы определённая доля своих, иначе он переезжает в свободный дом. Настройте пороги и посмотрите, расслоится ли перемешанный городок на хоббитские и человеческие кварталы.</p>
+<div class="grid">
+ <section class="card">
+  <canvas id="board" width="500" height="500" aria-label="Карта города"></canvas>
+  <p class="hint">Серые клетки — свободные дома. Клик по клетке меняет её: пусто, затем хоббит, затем человек.</p>
+ </section>
+ <section class="card">
+  <div class="btns">
+   <button id="go" class="main">Старт</button>
+   <button id="one">Шаг</button>
+   <button id="rst">Заново</button>
+  </div>
+  <div id="races"></div>
+  <button id="eq" style="width:100%;margin-top:4px">Всем одинаковый порог 35%</button>
+  <div class="row"><label for="emp">Свободных домов <output id="empO"></output></label><input id="emp" type="range" min="5" max="40" value="10"></div>
+  <div class="row"><label for="spd">Скорость <output id="spdO"></output></label><input id="spd" type="range" min="1" max="60" value="12"></div>
+  <label class="chk"><input id="smart" type="checkbox"> Переезжать только туда, где будет комфортно</label>
+  <div class="stats">
+   <div><b id="sT">0</b><span>шаг</span></div>
+   <div><b id="sU">0%</b><span>недовольных</span></div>
+   <div><b id="sI">0</b><span>индекс сегрегации</span></div>
+  </div>
+  <p id="status"></p>
+  <canvas id="chart" width="500" height="150" aria-label="График индекса сегрегации"></canvas>
+ </section>
+</div>
+<p class="note"><b>Доля</b> задаёт, какую часть населения составляет группа, а <b>порог</b> — минимальную долю соседей своей группы, при которой житель доволен. <b>Индекс сегрегации</b> — средняя доля соседей своей группы у жителя: пунктир на графике показывает значение для случайно перемешанного города. <b>Связь со статфизикой:</b> жители похожи на спины в модели Поттса, порог задаёт локальное взаимодействие, а переезды понижают «энергию» системы, то есть увеличивают число одинаковых соседей. Даже умеренные пороги, при которых каждый готов жить в окружении чужих, приводят к выраженному расслоению. Интересно сравнить это с книгой: в Бри хоббиты и люди действительно живут рядом, но хоббитские норы расположены выше по склону холма, а дома людей ниже.</p>
+</main>
+<script>
+const N=50,K=2,$=id=>document.getElementById(id);
+const NAMES=['Хоббиты','Люди'],W0=[40,60],T0=[35,35];
+let g,t=0,hist=[],base=0,timer=null,unh=0;
+NAMES.forEach((nm,k)=>$('races').insertAdjacentHTML('beforeend',`<div class="race"><div class="rh"><span class="dot" style="background:var(--c${k+1})"></span><input id="n${k}" value="${nm}" aria-label="Название группы ${k+1}"></div><div class="rs"><label>доля <output id="wo${k}"></output><input id="w${k}" type="range" min="0" max="100" value="${W0[k]}"></label><label>порог <output id="to${k}"></output><input id="t${k}" type="range" min="0" max="100" value="${T0[k]}"></label></div></div>`));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const thr=c=>+$('t'+(c-1)).value/100;
+function cnt(i,c){const x=i%N,y=(i/N)|0;let l=0,o=0;
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;
+  if(xx<0||yy<0||xx>=N||yy>=N)continue;const v=g[yy*N+xx];if(v===c)l++;else if(v)o++}
+ return[l,o]}
+function happy(i,c){const[l,o]=cnt(i,c);return l+o===0||l/(l+o)>=thr(c)}
+function init(){
+ stop();t=0;hist=[];
+ const tot=N*N,ne=Math.round(tot*$('emp').value/100),na=tot-ne;
+ let w=[];for(let k=0;k<K;k++)w.push(+$('w'+k).value);
+ let sw=w.reduce((a,b)=>a+b,0);if(!sw){w=[1,1];sw=2}
+ const arr=[];let left=na;
+ for(let k=0;k<K;k++){const n=k===K-1?left:Math.round(na*w[k]/sw);left-=n;for(let i=0;i<n;i++)arr.push(k+1)}
+ while(arr.length<tot)arr.push(0);
+ g=Int8Array.from(shuffle(arr));base=measure().idx;update();$('status').textContent='';
+}
+function measure(){let s=0,n=0,u=0,a=0;
+ for(let i=0;i<N*N;i++){const c=g[i];if(!c)continue;a++;const[l,o]=cnt(i,c);
+  if(l+o>0){s+=l/(l+o);n++;if(l/(l+o)<thr(c))u++}}
+ return{idx:n?s/n:0,unh:a?u/a:0}}
+function step(){
+ const un=[],em=[];
+ for(let i=0;i<N*N;i++){if(!g[i])em.push(i);else if(!happy(i,g[i]))un.push(i)}
+ shuffle(un);const smart=$('smart').checked;let moved=0;
+ for(const i of un){
+  if(!em.length)break;
+  const c=g[i];g[i]=0;let k=-1;
+  if(smart){for(let a=0;a<40;a++){const q=Math.random()*em.length|0;if(happy(em[q],c)){k=q;break}}}
+  else k=Math.random()*em.length|0;
+  if(k<0){g[i]=c;continue}
+  const j=em[k];g[j]=c;em[k]=i;moved++}
+ return moved}
+function draw(){
+ const cs=getComputedStyle(document.documentElement),col=['--e','--c1','--c2','--c3','--c4'].map(v=>cs.getPropertyValue(v));
+ const ctx=$('board').getContext('2d'),s=500/N;
+ for(let i=0;i<N*N;i++){ctx.fillStyle=col[g[i]];ctx.fillRect((i%N)*s,((i/N)|0)*s,s,s)}
+ const c2=$('chart'),x=c2.getContext('2d'),W=c2.width,H=c2.height;
+ x.clearRect(0,0,W,H);x.font='12px system-ui';x.strokeStyle=cs.getPropertyValue('--line');x.fillStyle=cs.getPropertyValue('--mut');x.lineWidth=1;
+ for(const v of[0,.5,1]){const y=H-16-v*(H-28);x.beginPath();x.moveTo(30,y);x.lineTo(W,y);x.stroke();x.fillText(v,4,y+4)}
+ const yb=H-16-base*(H-28);x.setLineDash([4,4]);x.beginPath();x.moveTo(30,yb);x.lineTo(W,yb);x.stroke();x.setLineDash([]);
+ x.strokeStyle=cs.getPropertyValue('--c1');x.lineWidth=2.5;x.beginPath();
+ const m=Math.max(hist.length-1,40);
+ hist.forEach((v,k)=>{const px=30+k/m*(W-34),py=H-16-v*(H-28);k?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+ x.fillStyle=cs.getPropertyValue('--mut');x.fillText('шаги →',W-52,H-2)}
+function update(){
+ const m=measure();unh=m.unh;hist.push(m.idx);
+ $('sT').textContent=t;$('sU').textContent=Math.round(m.unh*100)+'%';$('sI').textContent=m.idx.toFixed(2);draw()}
+function stop(){clearTimeout(timer);timer=null;$('go').textContent='Старт'}
+function verdict(mv){return unh===0?'Равновесие: все жители довольны.':mv===0?'Остановка: недовольным некуда переехать.':''}
+function tick(){
+ const mv=step();t++;update();const v=verdict(mv);
+ if(v){stop();$('status').textContent=v;return}
+ timer=setTimeout(tick,Math.round(1000/+$('spd').value))}
+$('go').onclick=()=>{if(timer){stop();return}$('status').textContent='';$('go').textContent='Пауза';tick()};
+$('one').onclick=()=>{stop();const mv=step();t++;update();$('status').textContent=verdict(mv)};
+$('rst').onclick=init;
+$('eq').onclick=()=>{for(let k=0;k<K;k++)$('t'+k).value=35;out();update()};
+for(let k=0;k<K;k++){$('w'+k).oninput=()=>{out();init()};$('t'+k).oninput=()=>{out();update()}}
+$('emp').oninput=()=>{out();init()};$('spd').oninput=out;
+function out(){
+ let sw=0;for(let k=0;k<K;k++)sw+=+$('w'+k).value;
+ for(let k=0;k<K;k++){$('wo'+k).textContent=(sw?Math.round(100*$('w'+k).value/sw):50)+'%';$('to'+k).textContent=$('t'+k).value+'%'}
+ $('empO').textContent=$('emp').value+'%';$('spdO').textContent=$('spd').value+' шаг/с'}
+$('board').onclick=e=>{const r=e.target.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*N),y=Math.floor((e.clientY-r.top)/r.height*N),i=y*N+x;
+ g[i]=(g[i]+1)%(K+1);update()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+out();init();
+</script>
+</body>
+</html>
